@@ -1,0 +1,7 @@
+# Build only the Next.js frontend. The Docker services are deployed on Render, not here.
+# In the Netlify UI, the base directory should show as frontend.
+
+[build]
+  base = "frontend"
+  command = "npm run build"
+  publish = ".next"

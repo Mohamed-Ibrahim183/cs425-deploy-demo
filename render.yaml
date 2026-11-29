@@ -1,0 +1,59 @@
+# Render Blueprint: two Docker web services (the API Gateway and the products service).
+# Put this file at the root of the Git repo. Render reads it when you create a Blueprint.
+#
+# FREE PLAN (this file uses plan: free):
+#   Free web services can SEND private-network requests, but they cannot RECEIVE them.
+#   So both services must be public web services, and the gateway calls the products
+#   service at its public https://....onrender.com URL (RENDER_EXTERNAL_URL).
+#
+# PAID PLAN:
+#   You can change products-service to type: pserv (a private service). Then set:
+#     - key: PRODUCTS_SERVICE_URL
+#       fromService:
+#         name: products-service
+#         type: pserv
+#         property: hostport
+#   The value is only the host:port, so in the gateway code we add http:// in front.
+#   Traffic then stays on Render's private network and never uses the public URL.
+#
+# Pick the SAME region for both services (needed later if you switch to the private network).
+# Frankfurt is a reasonable default for students in Egypt. Change it if you want.
+
+services:
+  - type: web
+    name: products-service
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: products-service
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+
+  - type: web
+    name: gateway
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: gateway
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      # Public URL of the products service. This is the free-plan path.
+      # On a paid private service, switch this to property: hostport (see the comment above).
+      - key: PRODUCTS_SERVICE_URL
+        fromService:
+          name: products-service
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      # Comma-separated list of frontend origins for CORS.
+      # After you deploy the frontend, paste both URLs in the Render dashboard, for example:
+      #   https://your-app.vercel.app,https://your-app.netlify.app
+      - key: FRONTEND_ORIGIN
+        sync: false

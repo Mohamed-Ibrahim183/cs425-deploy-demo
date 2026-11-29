@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { GatewayModule } from "./gateway.module";
+import { GatewayModule } from "./gateway.module.js";
 
 @Module({
   imports: [GatewayModule],

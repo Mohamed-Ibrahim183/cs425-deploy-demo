@@ -1,5 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
-import { ProductsService } from "./products.service";
+import { ProductsService } from "./products.service.js";
 
 @Controller()
 export class ProductsController {

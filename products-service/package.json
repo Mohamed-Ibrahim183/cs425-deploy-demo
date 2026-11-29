@@ -2,6 +2,7 @@
   "name": "products-service",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Products microservice (in-memory list, no database)",
   "scripts": {
     "start:dev": "nest start --watch",

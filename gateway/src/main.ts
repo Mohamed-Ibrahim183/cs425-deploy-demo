@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
+import { AppModule } from "./app.module.js";
 
 // Locally, values come from the .env file in this folder.
 // On Render, the same names are set in the dashboard or in render.yaml, and

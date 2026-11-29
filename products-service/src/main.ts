@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { existsSync } from "node:fs";
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
+import { AppModule } from "./app.module.js";
 
 // Locally, PORT comes from the .env file in this folder.
 // On Render, PORT is set to 10000 in render.yaml, and there is no .env file

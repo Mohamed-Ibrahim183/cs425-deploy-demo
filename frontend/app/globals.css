@@ -42,9 +42,36 @@ a {
   color: white;
 }
 
-.nav .hint {
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.nav-links a {
   color: #d7e6de;
-  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.nav-links a:hover {
+  color: white;
+}
+
+.status-bar {
+  background: #0f3b2c;
+  color: #d7e6de;
+  padding: 10px 0;
+}
+
+.status-bar .meta {
+  margin: 0;
+  color: #d7e6de;
+}
+
+.status-error {
+  margin: 0;
+  color: #f8d7da;
+  font-weight: 700;
 }
 
 main.container {
@@ -95,6 +122,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  align-items: center;
 }
 
 .badge {
@@ -137,6 +165,108 @@ th {
 .error {
   color: #b42318;
   font-weight: 700;
+  margin: 0 0 16px;
+}
+
+.diagram {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  background: #f6f8f7;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.tile-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+}
+
+.tile {
+  display: block;
+  padding: 20px;
+  border: 1px solid #d9dfdc;
+  border-radius: 12px;
+  background: white;
+  color: inherit;
+}
+
+.tile h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+  color: #154f3b;
+}
+
+.tile p {
+  margin: 0;
+  color: #5f6964;
+  line-height: 1.5;
+}
+
+.tile:hover {
+  border-color: #154f3b;
+}
+
+.two-column {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.form-grid label {
+  display: block;
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+
+.form-grid input,
+.form-grid select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid #d9dfdc;
+  border-radius: 8px;
+  font: inherit;
+  background: white;
+}
+
+button,
+.button {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #154f3b;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: #e8eee9;
+  color: #154f3b;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.section-head h2 {
   margin: 0;
 }
 

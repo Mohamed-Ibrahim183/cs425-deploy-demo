@@ -5,60 +5,24 @@
 // If we only fetched from a Server Component, CORS would not apply, and the
 // lecture's CORS step would not show up in the browser.
 
-import { useEffect, useState } from "react";
-import {
-  getApiUrl,
-  getHealth,
-  getProducts,
-  type HealthStatus,
-  type Product,
-} from "@/lib/api";
+import Link from "next/link";
+import { getApiUrl } from "@/lib/api";
 
 export default function HomePage() {
-  const [health, setHealth] = useState<HealthStatus | null>(null);
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const [healthResult, productsResult] = await Promise.all([
-          getHealth(),
-          getProducts(),
-        ]);
-        if (cancelled) return;
-        setHealth(healthResult);
-        setProducts(productsResult);
-      } catch {
-        if (cancelled) return;
-        setError(
-          "Cannot reach the API Gateway. Is it running? Check NEXT_PUBLIC_API_URL, and check FRONTEND_ORIGIN on the gateway if you see a CORS error in the console.",
-        );
-      }
-    }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   return (
     <section>
       <p className="eyebrow">Service Oriented Computing</p>
-      <h1>Product catalog</h1>
+      <h1>Campus Shop deploy demo</h1>
       <p className="lead">
-        This page calls the API Gateway at the public URL below. The gateway
-        then forwards the products request to the products service.
+        The browser talks only to the API Gateway at the public URL below. The
+        gateway then forwards each request to the users, products, or orders
+        service. This is the same Campus Shop split as the Week 7 lab, kept
+        small so it is easy to deploy.
       </p>
 
       <div className="panel">
         <h2>Gateway URL</h2>
-        <p className="meta">
-          NEXT_PUBLIC_API_URL = {getApiUrl()}
-        </p>
+        <p className="meta">NEXT_PUBLIC_API_URL = {getApiUrl()}</p>
         <p className="meta">
           The browser cannot use a private Render hostname. It always needs
           this public URL.
@@ -66,49 +30,39 @@ export default function HomePage() {
       </div>
 
       <div className="panel">
-        <h2>Health</h2>
-        {error && <p className="error">{error}</p>}
-        {!error && !health && <p className="meta">Loading health status...</p>}
-        {health && (
-          <div className="status-row">
-            <span className={health.gateway === "up" ? "badge up" : "badge down"}>
-              gateway: {health.gateway}
-            </span>
-            <span
-              className={
-                health["products-service"] === "up" ? "badge up" : "badge down"
-              }
-            >
-              products-service: {health["products-service"]}
-            </span>
-          </div>
-        )}
+        <h2>How the services connect</h2>
+        <pre className="diagram">{`Browser
+   |
+   |  NEXT_PUBLIC_API_URL
+   v
+frontend (Vercel or Netlify)
+   |
+   |  /api/users    /api/products    /api/orders
+   v
+gateway
+   |                    |                    |
+   | USERS_SERVICE_URL  | PRODUCTS_SERVICE_URL  | ORDERS_SERVICE_URL
+   v                    v                    v
+users-service     products-service     orders-service
+                                       |
+                                       |  checks user and product over HTTP
+                                       |  then saves the order in memory
+`}</pre>
       </div>
 
-      <div className="panel">
-        <h2>Products</h2>
-        {error && <p className="error">{error}</p>}
-        {!error && !products && <p className="meta">Loading products...</p>}
-        {products && (
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Price</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((product) => (
-                <tr key={product.id}>
-                  <td>{product.id}</td>
-                  <td>{product.name}</td>
-                  <td>${product.price}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      <div className="tile-row">
+        <Link href="/products" className="tile">
+          <h2>Products</h2>
+          <p>The product catalog from the products service.</p>
+        </Link>
+        <Link href="/users" className="tile">
+          <h2>Users</h2>
+          <p>Sara and Omar, from the users service.</p>
+        </Link>
+        <Link href="/orders" className="tile">
+          <h2>Orders</h2>
+          <p>Create an order. The orders service checks the user and the product first.</p>
+        </Link>
       </div>
     </section>
   );

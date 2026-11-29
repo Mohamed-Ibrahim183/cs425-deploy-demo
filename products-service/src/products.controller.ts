@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Param } from "@nestjs/common";
 import { ProductsService } from "./products.service.js";
 
 @Controller()
@@ -15,5 +15,12 @@ export class ProductsController {
   @Get("products")
   getAll() {
     return this.productsService.getAll();
+  }
+
+  // The orders service calls this path to load price and stock before
+  // it saves an order.
+  @Get("products/:id")
+  getOne(@Param("id") id: string) {
+    return this.productsService.getOne(Number(id));
   }
 }

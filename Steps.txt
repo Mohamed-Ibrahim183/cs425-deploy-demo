@@ -1,15 +1,23 @@
 DEPLOYING MICROSERVICES: VERCEL, NETLIFY, AND RENDER
 =====================================================
 
-Project: Deploy Demo
-Goal: Run a Next.js frontend, a NestJS API Gateway, and a NestJS products
-      service on your laptop, then deploy the frontend to Vercel and Netlify
-      and the two Docker services to Render.
+Project: Deploy Demo (Campus Shop)
+Goal: Run a Next.js frontend, a NestJS API Gateway, and three NestJS
+      services (users, products, orders) on your laptop, then deploy
+      the frontend to Vercel and Netlify and the four backend services
+      to Vercel or Render.
+
+Deploy order: users-service, products-service, orders-service, gateway,
+then the frontends. After the frontends are live, set FRONTEND_ORIGIN
+on the gateway and redeploy it.
 
 WHAT YOU WILL LEARN
 -------------------
 - Why the browser calls only the public gateway URL (NEXT_PUBLIC_API_URL)
-- Why the gateway uses PRODUCTS_SERVICE_URL to reach the products service
+- Why the gateway uses USERS_SERVICE_URL, PRODUCTS_SERVICE_URL, and
+  ORDERS_SERVICE_URL to reach the three backend services
+- Why the orders service also uses USERS_SERVICE_URL and
+  PRODUCTS_SERVICE_URL (it checks the user and the product before saving)
 - CORS (FRONTEND_ORIGIN) so both a Vercel URL and a Netlify URL can call the gateway
 - Why a container must listen on 0.0.0.0 and process.env.PORT
 - The Render free-plan rule: a free web service cannot RECEIVE private-network traffic
@@ -19,7 +27,7 @@ WHAT YOU WILL LEARN
 --------------------------------------------------
 You need:
 - Node.js 22 or later
-- A free account on Vercel, Netlify, and Render (use your own email)
+- A free account on Vercel and Netlify, and on Render if you use Render
 - A GitHub, GitLab, or Bitbucket repo if you want to deploy
   (Render, Vercel, and Netlify all import a Git repo. Render can also
   deploy a Docker image you already pushed to a registry.)
@@ -30,15 +38,29 @@ create-next-app or nest new unless you want to rebuild it from scratch.
 --------------------------------------------------
 2) RUN EVERYTHING ON YOUR LAPTOP
 --------------------------------------------------
-Open THREE terminals. Start the services first, then the gateway, then the frontend.
+Open FIVE terminals. Start users, then products, then orders, then the
+gateway, then the frontend.
 
 A. Copy the example env files (first time only)
 
+   cp users-service/.env.example users-service/.env
    cp products-service/.env.example products-service/.env
+   cp orders-service/.env.example orders-service/.env
    cp gateway/.env.example gateway/.env
    cp frontend/.env.example frontend/.env.local
 
-B. products-service (port 10001)
+B. users-service (port 10002)
+
+   cd users-service
+   npm install
+   npm run start:dev
+
+   Check:
+   curl http://localhost:10002/health
+   curl http://localhost:10002/users
+   curl http://localhost:10002/users/1
+
+C. products-service (port 10001)
 
    cd products-service
    npm install
@@ -47,8 +69,22 @@ B. products-service (port 10001)
    Check:
    curl http://localhost:10001/health
    curl http://localhost:10001/products
+   curl http://localhost:10001/products/1
 
-C. gateway (port 10000)
+D. orders-service (port 10003)
+
+   cd orders-service
+   npm install
+   npm run start:dev
+
+   Check:
+   curl http://localhost:10003/health
+   curl http://localhost:10003/orders
+
+   This service reads USERS_SERVICE_URL and PRODUCTS_SERVICE_URL from
+   its .env file. Start users and products before you start orders.
+
+E. gateway (port 10000)
 
    cd gateway
    npm install
@@ -56,19 +92,27 @@ C. gateway (port 10000)
 
    Check:
    curl http://localhost:10000/health
+   curl http://localhost:10000/api/users
+   curl http://localhost:10000/api/users/1
    curl http://localhost:10000/api/products
+   curl http://localhost:10000/api/orders
+   curl -X POST http://localhost:10000/api/orders \
+     -H "Content-Type: application/json" \
+     -d '{"userId":1,"productId":2,"quantity":1}'
+   curl http://localhost:10000/api/orders/1
 
-   GET /api/products is the gateway path. The gateway forwards it to
-   http://localhost:10001/products (see PRODUCTS_SERVICE_URL in gateway/.env).
+   GET /api/users, /api/products, and /api/orders are gateway paths.
+   The gateway forwards them to the matching service URL in gateway/.env.
 
-D. frontend (port 3000)
+F. frontend (port 3000)
 
    cd frontend
    npm install
    npm run dev
 
    Open http://localhost:3000
-   You should see the health status and the products list.
+   You should see a health status for all four backends, and pages for
+   Products, Users, and Orders. Try creating an order on the Orders page.
 
 If the page says it cannot reach the gateway:
 - Is the gateway terminal still running?
@@ -86,27 +130,101 @@ frontend/.env.local
 
 gateway/.env
    PORT=10000
+   USERS_SERVICE_URL=http://localhost:10002
    PRODUCTS_SERVICE_URL=http://localhost:10001
+   ORDERS_SERVICE_URL=http://localhost:10003
    FRONTEND_ORIGIN=http://localhost:3000
    The gateway is the only backend the frontend knows.
-   It forwards GET /api/products to PRODUCTS_SERVICE_URL/products.
+   It forwards /api/users, /api/products, and /api/orders to those URLs.
    FRONTEND_ORIGIN is a comma-separated list of allowed browser origins.
+
+orders-service/.env
+   PORT=10003
+   USERS_SERVICE_URL=http://localhost:10002
+   PRODUCTS_SERVICE_URL=http://localhost:10001
+   Before it saves an order, this service calls GET /users/:id and
+   GET /products/:id. It checks stock, computes totalPrice, and does not
+   deduct stock.
+
+users-service/.env
+   PORT=10002
 
 products-service/.env
    PORT=10001
-   (On Render, PORT is 10000. The two local ports must differ because they
-   share one machine. On Render each service has its own machine.)
 
-Both NestJS apps listen on 0.0.0.0, not on localhost. Docker and Render
+On Render, PORT is 10000 for every service. The local ports must differ
+because they share one machine. On Render each service has its own machine.
+On Vercel, the platform sets PORT for you.
+
+All NestJS apps listen on 0.0.0.0, not on localhost. Docker and Render
 send traffic to 0.0.0.0:PORT. Listening only on 127.0.0.1 would work on
 your laptop and fail in the container.
 
 --------------------------------------------------
-4) DEPLOY THE TWO SERVICES ON RENDER
+4) ENV VARS PER SERVICE (VERCEL AND RENDER)
+--------------------------------------------------
+users-service
+   PORT                  Render: 10000. Vercel: set by the platform.
+                         Local: 10002.
+
+products-service
+   PORT                  Render: 10000. Vercel: set by the platform.
+                         Local: 10001.
+
+orders-service
+   PORT                  Render: 10000. Vercel: set by the platform.
+                         Local: 10003.
+   USERS_SERVICE_URL     Public URL of users-service (no trailing slash).
+                         Local: http://localhost:10002
+   PRODUCTS_SERVICE_URL  Public URL of products-service (no trailing slash).
+                         Local: http://localhost:10001
+
+gateway
+   PORT                  Render: 10000. Vercel: set by the platform.
+                         Local: 10000.
+   USERS_SERVICE_URL     Public URL of users-service
+   PRODUCTS_SERVICE_URL  Public URL of products-service
+   ORDERS_SERVICE_URL    Public URL of orders-service
+   FRONTEND_ORIGIN       Comma-separated frontend origins, for example
+                         http://localhost:3000,https://your-app.vercel.app,https://your-app.netlify.app
+
+frontend (Vercel and Netlify)
+   NEXT_PUBLIC_API_URL   Public URL of the gateway, for example
+                         https://cs425-gateway.vercel.app
+                         or https://gateway-xxxx.onrender.com
+                         A new value needs a new build / redeploy.
+
+--------------------------------------------------
+5) DEPLOY THE FOUR SERVICES ON VERCEL
+--------------------------------------------------
+Create one Vercel project for each NestJS folder, in this order:
+users-service, products-service, orders-service, gateway.
+
+A. Add New -> Project -> import the same Git repo.
+B. Set the Root Directory to the service folder (users-service first).
+   Framework preset: Other, or NestJS if Vercel offers it.
+   Build command: npm run build. Output: dist. Start: npm start
+   (Vercel often fills these in for NestJS).
+C. Add the env vars from section 4 for that service. For
+   orders-service and gateway, paste the public vercel.app URLs of the
+   services you already deployed (no trailing slash).
+D. Deploy. Check:
+      https://your-users-service.vercel.app/health
+      https://your-users-service.vercel.app/users
+   Then do the same for products-service, orders-service, and gateway.
+E. NestJS 12 on Vercel needs native ESM and Node 24.x. Both are already
+   set in this repo (package.json "type": "module" and "engines").
+
+For the frontend project on Vercel, see section 7.
+
+--------------------------------------------------
+6) DEPLOY THE FOUR SERVICES ON RENDER
 --------------------------------------------------
 Render needs a Git repo URL (it builds each Dockerfile) OR a pre-built
 image URL from a registry. This walkthrough uses Git + the Blueprint file
-render.yaml at the repo root.
+render.yaml at the repo root. Render may ask you to add a payment card
+even when you pick the free plan. If you do not want to do that, use the
+Vercel steps in section 5 instead.
 
 A. Push this project to GitHub (or GitLab / Bitbucket).
    Do not commit node_modules, dist, or .next (they are in .gitignore).
@@ -119,33 +237,44 @@ C. When Render asks for FRONTEND_ORIGIN, you can paste
    for now and update it after the frontend is live. You can also skip it
    and set the value later under the gateway's Environment tab.
 
-D. Wait until both services are Live.
+D. Wait until all four services are Live.
+   Open the users-service URL:
+      https://users-service-xxxx.onrender.com/health
+      https://users-service-xxxx.onrender.com/users
    Open the products-service URL:
       https://products-service-xxxx.onrender.com/health
       https://products-service-xxxx.onrender.com/products
+   Open the orders-service URL:
+      https://orders-service-xxxx.onrender.com/health
+      https://orders-service-xxxx.onrender.com/orders
    Open the gateway URL:
       https://gateway-xxxx.onrender.com/health
+      https://gateway-xxxx.onrender.com/api/users
       https://gateway-xxxx.onrender.com/api/products
+      https://gateway-xxxx.onrender.com/api/orders
 
 E. Free-plan limits to remember (recheck the Render docs before class):
    - A free web service sleeps after about 15 minutes idle. The first
      request after sleep can take a while.
    - Free web services can send private-network traffic, but they cannot
-     receive it. That is why this Blueprint keeps BOTH services public,
-     and why PRODUCTS_SERVICE_URL uses the public onrender.com URL.
+     receive it. That is why this Blueprint keeps the services public,
+     and why the service URLs use the public onrender.com URL.
 
-F. Deploying without the Blueprint (same result):
+F. Deploying without the Blueprint (same result), in this order:
    1. New + -> Web Service -> connect the same Git repo.
-   2. Name: products-service. Language: Docker.
-      Root directory: products-service. Instance type: Free.
-      Health check path: /health. Same region as the gateway (Frankfurt
-      if you follow this file).
-   3. New + -> Web Service again for the gateway.
-      Root directory: gateway. Language: Docker. Instance type: Free.
-      Health check path: /health. Same region.
+      Name: users-service. Language: Docker.
+      Root directory: users-service. Instance type: Free.
+      Health check path: /health. Region: Frankfurt if you follow this file.
+   2. Repeat for products-service (root directory: products-service).
+   3. Repeat for orders-service (root directory: orders-service).
       Env vars:
-        PRODUCTS_SERVICE_URL = the public https://....onrender.com URL
-          of the products service (no trailing slash)
+        USERS_SERVICE_URL = the public users-service URL
+        PRODUCTS_SERVICE_URL = the public products-service URL
+   4. Repeat for the gateway (root directory: gateway).
+      Env vars:
+        USERS_SERVICE_URL = the public users-service URL
+        PRODUCTS_SERVICE_URL = the public products-service URL
+        ORDERS_SERVICE_URL = the public orders-service URL
         FRONTEND_ORIGIN = your frontend origins, comma-separated
         PORT = 10000
 
@@ -155,7 +284,7 @@ G. Deploying from an image instead of Git:
    same env vars, the same health check path, and the same region.
 
 --------------------------------------------------
-5) DEPLOY THE FRONTEND ON VERCEL
+7) DEPLOY THE FRONTEND ON VERCEL
 --------------------------------------------------
 A. In Vercel: Add New -> Project -> import the same Git repo.
 
@@ -165,19 +294,19 @@ B. Set the Root Directory to frontend.
    also deploy to Netlify unchanged.
 
 C. Before the first deploy, add an environment variable:
-      NEXT_PUBLIC_API_URL = https://gateway-xxxx.onrender.com
-   (the public gateway URL, no trailing slash)
+      NEXT_PUBLIC_API_URL = https://your-gateway.vercel.app
+   (or the public Render gateway URL, no trailing slash)
    Apply it to Production (and Preview if you want preview deployments
    to call the same gateway).
 
-D. Deploy. Open the vercel.app URL. If the gateway is asleep, wait for
-   it to wake, then refresh.
+D. Deploy. Open the vercel.app URL. If a Render gateway is asleep, wait
+   for it to wake, then refresh.
 
 E. If you change NEXT_PUBLIC_API_URL later, you must Redeploy so the
    new value is baked into the browser bundle.
 
 --------------------------------------------------
-6) DEPLOY THE SAME FRONTEND ON NETLIFY
+8) DEPLOY THE SAME FRONTEND ON NETLIFY
 --------------------------------------------------
 The same frontend/ folder is used. netlify.toml at the repo root sets
 the base directory to frontend and the build command to npm run build.
@@ -189,7 +318,7 @@ B. Confirm Base directory is frontend, build command is npm run build,
    and the publish directory is .next (Netlify's Next.js runtime uses this).
 
 C. Before the first deploy, Site configuration -> Environment variables:
-      NEXT_PUBLIC_API_URL = https://gateway-xxxx.onrender.com
+      NEXT_PUBLIC_API_URL = https://your-gateway.vercel.app
    (same value as on Vercel)
 
 D. Deploy. Open the netlify.app URL.
@@ -198,12 +327,13 @@ E. Same rule as Vercel: if you change NEXT_PUBLIC_API_URL, trigger a
    new deploy so the value is baked in at build time.
 
 --------------------------------------------------
-7) CONNECT THE FRONTENDS TO THE GATEWAY (CORS)
+9) CONNECT THE FRONTENDS TO THE GATEWAY (CORS)
 --------------------------------------------------
-The products list is loaded in the BROWSER with fetch(). The browser
-will block the response unless the gateway allows that frontend's origin.
+The lists and the create-order form are loaded in the BROWSER with fetch().
+The browser will block the response unless the gateway allows that
+frontend's origin.
 
-On the Render gateway service, set FRONTEND_ORIGIN to both URLs:
+On the gateway (Vercel or Render), set FRONTEND_ORIGIN to both URLs:
 
    https://your-app.vercel.app,https://your-app.netlify.app
 
@@ -211,35 +341,38 @@ No spaces, or spaces are fine (the code trims them). No trailing slashes.
 Then redeploy or restart the gateway so it picks up the new value.
 
 If you forget this step, the browser console shows a CORS error and the
-page says it cannot load the products.
+page says it cannot reach the gateway.
 
 --------------------------------------------------
-8) FREE PLAN vs PAID PLAN ON RENDER
+10) FREE PLAN vs PAID PLAN ON RENDER
 --------------------------------------------------
 Free (what render.yaml uses):
-   Both services are public web services.
-   PRODUCTS_SERVICE_URL = https://products-service-xxxx.onrender.com
-   The Blueprint copies that value from RENDER_EXTERNAL_URL.
+   All four services are public web services.
+   USERS_SERVICE_URL, PRODUCTS_SERVICE_URL, and ORDERS_SERVICE_URL use
+   the public https://....onrender.com URL.
+   The Blueprint copies those values from RENDER_EXTERNAL_URL.
 
-Paid, products service private:
-   Change products-service to type: pserv in render.yaml (or create a
-   Private Service in the dashboard).
-   Set PRODUCTS_SERVICE_URL from the internal host and port:
+Paid, backend services private:
+   Change users-service, products-service, and orders-service to
+   type: pserv in render.yaml (or create Private Services in the dashboard).
+   Set each service URL from the internal host and port:
       fromService:
-        name: products-service
+        name: users-service
         type: pserv
         property: hostport
    The code adds http:// if the value has no scheme, so host:port works.
    The frontend still uses the PUBLIC gateway URL. The browser can never
    call a private service.
 
-The products-service itself does not need CORS. Only the gateway is
-called by the browser.
+The users, products, and orders services do not need CORS. Only the
+gateway is called by the browser.
 
 --------------------------------------------------
-9) PRODUCTION BUILD ON YOUR LAPTOP (OPTIONAL)
+11) PRODUCTION BUILD ON YOUR LAPTOP (OPTIONAL)
 --------------------------------------------------
+   cd users-service    && npm run build && PORT=10002 node dist/main.js
    cd products-service && npm run build && PORT=10001 node dist/main.js
+   cd orders-service   && npm run build && PORT=10003 node dist/main.js
    cd gateway          && npm run build && PORT=10000 node dist/main.js
    cd frontend         && npm run build && npm start
 

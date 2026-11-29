@@ -9,7 +9,7 @@
     "start": "node dist/main.js"
   },
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
